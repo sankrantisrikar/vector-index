@@ -1,0 +1,31 @@
+[workspace]
+members = ["cli", "wasm"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+
+[package]
+name = "vector-index"
+description = "Approximate nearest neighbour search with an HNSW graph, written from scratch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# Tests build thousands of nodes, so they need optimization. Overflow checks stay on.
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = true
+codegen-units = 1
+debug = "line-tables-only"
+
+[profile.wasm]
+inherits = "release"
+strip = true
+panic = "abort"

@@ -1,0 +1,14 @@
+[package]
+name = "cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "vindex"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "=1.0.145", features = ["preserve_order"] }
+vector-index = { path = ".." }
