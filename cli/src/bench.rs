@@ -122,7 +122,8 @@ fn filter_case(
 ) -> Value {
     let matches = (0..index.len() as u32).filter(|id| range.contains(&index.attribute(*id))).count();
     let filter: Filter = Some(range);
-    let queries = first(queries, 300);
+    // A graph search for one match in a thousand takes many milliseconds.
+    let queries = first(queries, if percent < 1.0 { 50 } else { 300 });
     let right = truth(index, &queries, &filter);
     let mut strategies = json!({
         "exact": [measure(index, &queries, &right, 0, &filter, Strategy::Exact)],

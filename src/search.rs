@@ -17,7 +17,7 @@ pub enum Strategy {
     Through,
     /// Walk only on matching vectors, and look past the others at their neighbours.
     TwoHop,
-    /// `Exact` if few vectors match, otherwise a graph search.
+    /// `Exact` if few vectors match, otherwise `Through`.
     Auto,
 }
 
@@ -354,13 +354,13 @@ impl Searcher<'_> {
         entry: u32,
         observer: &mut impl Observer,
     ) -> Vec<Near> {
-        if let Some(ids) = self.index.matching(range, exact_limit(ef)) {
+        if let Some(ids) = self.index.matching(range, exact_limit(ef, self.index.len())) {
             return self.exact_among(&ids, query);
         }
         let start = self.descend(query.vector, entry, observer);
-        let nodes = self.index.walk_two_hop(query.vector, start, ef, range, &mut self.scratch, observer);
+        let nodes = self.index.walk(query.vector, &[start], ef, 0, range, &mut self.scratch, observer);
         let answer = self.answer(nodes, query);
-        // More than k vectors match, so a short answer means that the walk got stuck.
+        // More than k vectors match, so a short answer means that no path leads to them.
         if answer.len() < query.k { self.exact(query) } else { answer }
     }
 
@@ -399,6 +399,11 @@ impl Searcher<'_> {
 }
 
 /// `Auto` scans if at most this many vectors match.
-fn exact_limit(ef: usize) -> usize {
-    16 * ef
+///
+/// With n vectors of which m match, a walk makes about 7 * ef * n / m comparisons, and each takes
+/// about 4 times as long as in a scan, which reads memory in order. A scan makes m comparisons.
+/// Both numbers are from `results/tune.json`. The scan is cheaper while m * m < 28 * ef * n.
+fn exact_limit(ef: usize, vectors: usize) -> usize {
+    let limit = (28.0 * ef as f64 * vectors as f64).sqrt() as usize;
+    limit.max(ef)
 }

@@ -4,7 +4,7 @@ use std::thread;
 
 use common::*;
 use vector_index::data::{Shape, generate};
-use vector_index::{Config, Error, Event, Index, Query, Strategy};
+use vector_index::{Config, Error, Event, Index, Query, Selection, Strategy};
 
 const STRATEGIES: [Strategy; 5] =
     [Strategy::Exact, Strategy::Post, Strategy::Through, Strategy::TwoHop, Strategy::Auto];
@@ -111,25 +111,28 @@ fn auto_scans_for_a_selective_filter_and_is_then_exact() {
     assert_eq!(answer, plain_exact(&index, queries.vector(0), 10, 0..=4));
 }
 
-/// All matching vectors are in one far cluster. The graph walk starts near the query, finds no
-/// match within two steps and gets stuck, so `Auto` must scan.
+/// Without diverse links, two far groups lose their connection. If the walk starts in the
+/// other group, it finds no match at all, so `Auto` must scan.
 #[test]
-fn auto_is_complete_when_the_matches_are_far_away() {
-    let mut index = Index::new(2, Config { m: 4, ef_construction: 40, ..Config::default() }).unwrap();
-    let data = generate(Shape::Uniform, 6000, 2, 1, 0);
-    for i in 0..data.len() {
-        let far = i % 3 == 0;
-        let shift = if far { 100.0 } else { 0.0 };
-        index.insert(&[data.vector(i)[0] + shift, data.vector(i)[1]], u32::from(far)).unwrap();
+fn auto_is_complete_when_no_path_leads_to_the_matches() {
+    let data = generate(Shape::Uniform, 2000, 2, 1, 0);
+    let mut without_path = 0;
+    for seed in 0..10 {
+        let config = Config { m: 2, ef_construction: 20, selection: Selection::Closest, seed };
+        let mut index = Index::new(2, config).unwrap();
+        for i in 0..data.len() {
+            let group = (i / 1000) as u32;
+            index.insert(&[data.vector(i)[0] + 100.0 * group as f32, data.vector(i)[1]], group).unwrap();
+        }
+        let mut searcher = index.searcher();
+        for group in 0..=1 {
+            let query = Query::new(&[0.5, 0.5], 10).effort(10).filter(group..=group);
+            let through = searcher.search(&query.clone().strategy(Strategy::Through)).unwrap();
+            without_path += usize::from(through.len() < 10);
+            assert_eq!(searcher.search(&query).unwrap().len(), 10, "seed {seed} group {group}");
+        }
     }
-    let mut stuck = 0;
-    for i in 0..100 {
-        let query = Query::new(data.vector(i), 10).effort(10).filter(1..=1);
-        assert_eq!(index.searcher().search(&query).unwrap().len(), 10);
-        let two_hop = index.searcher().search(&query.strategy(Strategy::TwoHop)).unwrap();
-        stuck += usize::from(two_hop.len() < 10);
-    }
-    assert!(stuck > 0, "the case does not test the fallback any more");
+    assert!(without_path > 0, "the case does not test the fallback any more");
 }
 
 #[test]

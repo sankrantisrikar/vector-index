@@ -186,17 +186,21 @@ impl Index {
 
     /// All ids whose attribute is in the range, or `None` if there are more than `limit`.
     fn matching(&self, range: &RangeInclusive<u32>, limit: usize) -> Option<Vec<u32>> {
-        let mut ids = Vec::new();
         if range.is_empty() {
-            return Some(ids);
+            return Some(vec![]); // BTreeMap::range panics on a reversed range.
         }
-        for some in self.by_attribute.range(range.clone()).map(|(_, ids)| ids) {
-            if ids.len() + some.len() > limit {
+        let lists = || self.by_attribute.range(range.clone()).map(|(_, ids)| ids);
+        // Counting first makes the answer "too many" cheap.
+        let mut count = 0;
+        for ids in lists() {
+            count += ids.len();
+            if count > limit {
                 return None;
             }
-            ids.extend_from_slice(some);
         }
-        Some(ids)
+        let mut all = Vec::with_capacity(count);
+        lists().for_each(|ids| all.extend_from_slice(ids));
+        Some(all)
     }
 
     /// The node itself and its exact copies.
