@@ -139,3 +139,19 @@ fn save_replaces_the_file_and_leaves_nothing_behind() {
     assert!(matches!(Index::load(folder.join("missing")), Err(Error::Io(_))));
     fs::remove_dir_all(&folder).unwrap();
 }
+
+/// A search would read the links of that node on a layer where it has none.
+#[test]
+fn a_link_to_a_node_below_its_layer_is_refused() {
+    let index = sample();
+    let mut bytes = index.to_bytes();
+    let low = (0..120).find(|id| index.level(*id) == 0).unwrap();
+    // The upper links are the last array but one. Five copies of eight bytes and the checksum follow.
+    let blocks: usize = (0..120).map(|id| index.level(id)).sum();
+    let start = bytes.len() - 4 - 5 * 8 - blocks * (3 + 1) * 4;
+    let length = u32::from_le_bytes(bytes[start..start + 4].try_into().unwrap());
+    assert!((1..=3).contains(&length));
+    bytes[start + 4..start + 8].copy_from_slice(&low.to_le_bytes());
+    repair_checksum(&mut bytes);
+    assert!(matches!(Index::from_bytes(&bytes), Err(Error::Damaged(what)) if what.contains("not on its layer")));
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vector-index: watch a search find its neighbours</title>
+<meta name="description" content="An approximate vector search engine written in Rust. The index runs in this page.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 5-9 5' fill='none' stroke='%235b3a96' stroke-width='1.6'/%3E%3Ccircle cx='3' cy='3' r='2.2' fill='%235b3a96'/%3E%3Ccircle cx='13' cy='8' r='2.2' fill='%235b3a96'/%3E%3Ccircle cx='4' cy='13' r='2.2' fill='%235b3a96'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="loading">
+<p class="live-notice"><strong>Live:</strong> the Rust index runs in this page. Only the benchmark charts are recorded.</p>
+<header>
+  <h1>vector-index</h1>
+  <p>Finds the most similar items among many without comparing them all.</p>
+</header>
+<main>
+  <section class="guide" aria-labelledby="step-title">
+    <div aria-live="polite">
+      <p class="step" id="step-count">Loading</p>
+      <h2 id="step-title">Loading the index</h2>
+      <p id="step-text"></p>
+    </div>
+    <div class="buttons">
+      <button id="back" type="button" disabled>Back</button>
+      <button id="next" type="button" class="primary" disabled>Next</button>
+    </div>
+  </section>
+  <p class="error" id="error" role="alert" hidden></p>
+
+  <section id="walk" aria-label="One search on 500 points">
+    <div>
+      <canvas id="map" role="img" aria-label="Three layers of points. A search enters at the top and ends on the ground layer."></canvas>
+      <div class="playback">
+        <button id="play" type="button" disabled>Play</button>
+        <input id="time" type="range" min="0" max="1" value="0" aria-label="Progress of the search" disabled>
+      </div>
+      <ul class="legend" aria-label="Legend">
+        <li><svg viewBox="0 0 16 16"><path d="M8 1v14M1 8h14" stroke="var(--ink)" stroke-width="2.5"/></svg>query</li>
+        <li><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5" fill="var(--accent)"/></svg>followed</li>
+        <li><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5" fill="none" stroke="var(--accent)" stroke-width="2"/></svg>compared, not followed</li>
+        <li><svg viewBox="0 0 16 16"><path d="M2 2h12v12H2z" fill="var(--yes)"/></svg>found, right</li>
+        <li><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="var(--no)" stroke-width="3"/></svg>missed</li>
+        <li id="legend-filter" hidden><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.5" fill="var(--wait)"/></svg>matches the filter</li>
+      </ul>
+    </div>
+    <div class="side">
+      <dl class="facts">
+        <div><dt>Compared</dt><dd id="compared">0</dd></div>
+        <div><dt>Right answers</dt><dd id="found">0</dd></div>
+      </dl>
+      <div><label for="ef">Search effort (ef): <output id="ef-value"></output></label>
+        <input id="ef" type="range" min="10" max="100" step="1" value="10" disabled></div>
+      <div><label for="percent">Vectors that match the filter: <output id="percent-value"></output></label>
+        <input id="percent" type="range" min="2" max="100" step="1" value="100" disabled></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">Same query with</th><th scope="col">Compared</th><th scope="col">Right</th></tr></thead>
+          <tbody id="strategies"></tbody>
+        </table>
+      </div>
+      <div><label for="strategy">Draw this strategy</label>
+        <select id="strategy" disabled></select></div>
+      <p class="note">Select a place on the ground layer to search there. <button id="random" type="button" disabled>Random query</button></p>
+    </div>
+  </section>
+
+  <section id="measure" aria-labelledby="measure-title">
+    <h2 id="measure-title">Measure it on 20,000 vectors with 64 dimensions</h2>
+    <p class="note">Your browser builds the index and runs 100 queries. The times are from your device.</p>
+    <div class="controls">
+      <div><label for="shape">Data</label>
+        <select id="shape" disabled><option value="0">Clustered (synthetic)</option><option value="1">Uniform noise (synthetic)</option></select></div>
+      <div><label for="large-ef">Search effort (ef): <output id="large-ef-value"></output></label>
+        <input id="large-ef" type="range" min="10" max="400" step="10" value="30" disabled></div>
+      <div><label for="large-percent">Vectors that match the filter: <output id="large-percent-value"></output></label>
+        <input id="large-percent" type="range" min="1" max="100" step="1" value="100" disabled></div>
+      <button id="build" type="button" disabled>Build and measure</button>
+    </div>
+    <progress id="progress" max="20000" value="0" aria-label="Vectors inserted" hidden></progress>
+    <p id="measure-status" class="note" role="status">Not built yet. Select "Build and measure".</p>
+    <dl class="facts big" id="measured" hidden>
+      <div><dt>Recall: right answers found</dt><dd id="m-recall"></dd></div>
+      <div><dt>Index, per query</dt><dd id="m-time"></dd></div>
+      <div><dt>Exact scan, per query</dt><dd id="m-exact"></dd></div>
+      <div><dt>Compared, of all</dt><dd id="m-distances"></dd></div>
+    </dl>
+  </section>
+
+  <section id="bench" aria-labelledby="bench-title">
+    <h2 id="bench-title">Benchmarks <span class="recorded">recorded</span></h2>
+    <p class="note" id="bench-source">Loading the recorded results.</p>
+    <div class="tabs" id="sets" role="group" aria-label="Data set"></div>
+    <div class="charts" id="charts"></div>
+  </section>
+</main>
+<footer>The page and the tests run the same Rust code. This is a learning project, not a production database.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
