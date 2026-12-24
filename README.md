@@ -46,6 +46,11 @@ The algorithm is from Malkov and Yashunin, [arXiv 1603.09320](https://arxiv.org/
 One thread on an Apple M4, effort 80, 1,000 queries that are not in the index. hnswlib and FAISS ran with equal parameters. The machine was shared with other work, so the times have some noise.
 
 <!-- table summary -->
+| Data | Recall@10 | Queries/s | p95 | p99 | Exact scan, queries/s | hnswlib: recall, queries/s | FAISS: recall, queries/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| clustered, 100,000 × 64 | 100.0% | 30,359 | 42 µs | 47 µs | 1,743 | 100.0%, 23,003 | 100.0%, 21,820 |
+| uniform, 100,000 × 64 | 62.1% | 13,337 | 89 µs | 103 µs | 1,618 | 61.7%, 8,351 | 62.5%, 13,879 |
+| fashion-mnist, 60,000 × 784 | 99.8% | 5,028 | 271 µs | 316 µs | 274 | 99.6%, 2,865 | 99.6%, 6,786 |
 <!-- end -->
 
 RESULTS_TEXT
@@ -53,6 +58,20 @@ RESULTS_TEXT
 **With a filter**, the average time at the lowest effort that finds 95% of the right answers:
 
 <!-- table filter -->
+| Data, attribute | Match | Exact scan | Filter afterwards | Walk through all | Walk on matches | Automatic |
+|---|---:|---:|---:|---:|---:|---:|
+| clustered, random | 0.1% | 1 µs (scan) | 13,099 µs (ef 16) | 5,238 µs (ef 16) | only 1.6% | 1 µs (scan) |
+| clustered, random | 1.0% | 9 µs (scan) | 1,497 µs (ef 16) | 857 µs (ef 16) | only 69.7% | 9 µs (scan) |
+| clustered, random | 5.0% | 41 µs (scan) | 205 µs (ef 16) | 182 µs (ef 16) | 142 µs (ef 64) | 42 µs (scan) |
+| clustered, random | 10.0% | 83 µs (scan) | 97 µs (ef 16) | 65 µs (ef 16) | 45 µs (ef 16) | 69 µs (ef 16) |
+| clustered, random | 25.0% | 297 µs (scan) | 41 µs (ef 16) | 25 µs (ef 16) | 51 µs (ef 16) | 46 µs (ef 16) |
+| clustered, random | 50.0% | 892 µs (scan) | 19 µs (ef 16) | 16 µs (ef 16) | 27 µs (ef 16) | 16 µs (ef 16) |
+| clustered, random | 90.0% | 2,133 µs (scan) | 10 µs (ef 16) | 10 µs (ef 16) | 14 µs (ef 16) | 13 µs (ef 16) |
+| clustered, cluster | 1.0% | 10 µs (scan) | 4,138 µs (ef 16) | 1,304 µs (ef 16) | only 73.7% | 11 µs (scan) |
+| clustered, cluster | 10.0% | 80 µs (scan) | 365 µs (ef 16) | 265 µs (ef 32) | 41 µs (ef 32) | 224 µs (ef 32) |
+| clustered, cluster | 50.0% | 674 µs (scan) | 60 µs (ef 16) | 30 µs (ef 16) | 45 µs (ef 32) | 28 µs (ef 16) |
+| fashion-mnist, label | 10.0% | 1,168 µs (scan) | 6,663 µs (ef 16) | 2,480 µs (ef 16) | only 44.0% | 2,478 µs (ef 16) |
+| fashion-mnist, label | 50.0% | 8,026 µs (scan) | 3,252 µs (ef 16) | 1,152 µs (ef 16) | only 73.2% | 1,186 µs (ef 16) |
 <!-- end -->
 
 FILTER_TEXT

@@ -79,10 +79,10 @@ pub fn build(data: &Dataset, attributes: &[u32], config: Config) -> Index {
     index
 }
 
-/// Writes the vectors for the comparison script: raw little-endian 32-bit floats.
-pub fn export(data: &Dataset, path: &str) -> std::io::Result<()> {
+/// Writes numbers for the comparison script: raw little-endian 32-bit floats.
+pub fn export(values: &[f32], path: &str) -> std::io::Result<()> {
     let mut file = BufWriter::new(fs::File::create(path)?);
-    for value in &data.vectors {
+    for value in values {
         file.write_all(&value.to_le_bytes())?;
     }
     file.flush()

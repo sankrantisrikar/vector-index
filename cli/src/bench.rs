@@ -60,10 +60,12 @@ fn recall() -> Result<Value, Box<dyn Error>> {
     for Named { name, about, base, queries } in [datasets::clustered(), datasets::uniform(), datasets::fashion()?] {
         println!("{name}: building");
         fs::create_dir_all("data/export")?;
-        datasets::export(&base, &format!("data/export/{name}.base.f32"))?;
-        datasets::export(&queries, &format!("data/export/{name}.queries.f32"))?;
+        datasets::export(&base.vectors, &format!("data/export/{name}.base.f32"))?;
+        datasets::export(&queries.vectors, &format!("data/export/{name}.queries.f32"))?;
         let (index, build) = timed_build(&base, &vec![0; base.len()], Config::default());
         let right = truth(&index, &queries, &None);
+        let last: Vec<f32> = right.iter().map(|right| right[K - 1].distance).collect();
+        datasets::export(&last, &format!("data/export/{name}.last.f32"))?;
         let exact = measure(&index, &queries, &right, 0, &None, Strategy::Exact);
         let points: Vec<Value> =
             EFFORTS.iter().map(|ef| measure(&index, &queries, &right, *ef, &None, Strategy::Through)).collect();

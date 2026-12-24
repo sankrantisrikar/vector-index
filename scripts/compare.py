@@ -22,6 +22,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Before numpy and FAISS load Apple's matrix library: one thread there too.
+os.environ["VECLIB_MAXIMUM_THREADS"] = "1"
+
 import faiss
 import hnswlib
 import numpy as np
@@ -31,20 +34,14 @@ DATA, RESULTS = ROOT / "data" / "export", ROOT / "results"
 M, EF_CONSTRUCTION, K, REPEATS = 16, 200, 10, 3
 
 
-def load(name: str, dim: int) -> tuple[np.ndarray, np.ndarray]:
-    parts = [np.fromfile(DATA / f"{name}.{part}.f32", dtype="<f4").reshape(-1, dim) for part in ("base", "queries")]
-    return parts[0], parts[1]
-
-
-def last_right_distances(base: np.ndarray, queries: np.ndarray) -> np.ndarray:
-    """The squared distance of the tenth right answer, by an exact FAISS search."""
-    exact = faiss.IndexFlatL2(base.shape[1])
-    exact.add(base)
-    return exact.search(queries, K)[0][:, -1]
+def load(name: str, dim: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The vectors, the queries, and for each query the squared distance of the tenth right answer."""
+    parts = [np.fromfile(DATA / f"{name}.{part}.f32", dtype="<f4") for part in ("base", "queries", "last")]
+    return parts[0].reshape(-1, dim), parts[1].reshape(-1, dim), parts[2]
 
 
 def recall(base: np.ndarray, queries: np.ndarray, ids: np.ndarray, last: np.ndarray) -> float:
-    """Distances are computed again here, so that both libraries are judged by the same rule."""
+    """The same rule as for our index. Distances are computed again, because FAISS rounds them."""
     distances = ((base[ids] - queries[:, None, :]) ** 2).sum(axis=2)
     return float((distances <= last[:, None] * (1 + 1e-5)).mean())
 
@@ -99,8 +96,7 @@ def main() -> None:
     load_average = os.getloadavg()
     sets = []
     for entry in ours["sets"]:
-        base, queries = load(entry["name"], entry["dim"])
-        last = last_right_distances(base, queries)
+        base, queries, last = load(entry["name"], entry["dim"])
         libraries = {}
         for name, build in builders.items():
             begin = time.perf_counter()
