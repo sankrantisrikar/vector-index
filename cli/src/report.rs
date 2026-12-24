@@ -66,6 +66,7 @@ fn table(name: &str) -> Result<String, Box<dyn Error>> {
         "tune" => filter(&read("tune")?),
         "dimensions" => dimensions(&read("dimensions")?),
         "selection" => selection(&read("selection")?),
+        "libraries" => libraries(&read("recall")?, &read("compare")?, &read("compare_stock_hnswlib")?),
         "threads" => threads(&read("threads")?),
         "environment" => environment()?,
         other => match other.strip_prefix("recall ") {
@@ -152,6 +153,30 @@ fn summary(recall: &Value, compare: &Value) -> Vec<Vec<String>> {
             whole(&set["exact"]["qps"]),
             other("hnswlib"),
             other("faiss"),
+        ]);
+    }
+    rows
+}
+
+/// Queries per second at effort 80, with both builds of hnswlib and FAISS's exact scan.
+fn libraries(recall: &Value, compare: &Value, stock: &Value) -> Vec<Vec<String>> {
+    let mut rows = header(&[
+        "Queries/s, ef 80",
+        "This index",
+        "hnswlib, vectorized",
+        "hnswlib, as published",
+        "FAISS",
+        "FAISS exact scan, batch",
+    ]);
+    for (set, exact) in list(&recall["sets"]).iter().zip(list(&compare["sets"])) {
+        let speed = |file, name| whole(&at_effort(&library(file, set, name)["points"], 80)["qps"]);
+        rows.push(vec![
+            text(&set["name"]),
+            whole(&at_effort(&set["points"], 80)["qps"]),
+            speed(compare, "hnswlib"),
+            speed(stock, "hnswlib"),
+            speed(compare, "faiss"),
+            whole(&exact["faiss_exact"]["qps"]),
         ]);
     }
     rows
@@ -313,7 +338,7 @@ fn threads(result: &Value) -> Vec<Vec<String>> {
 
 fn environment() -> Result<Vec<Vec<String>>, Box<dyn Error>> {
     let mut rows = header(&["File", "Date (UTC)", "Commit", "Load average at start", "Uncommitted code"]);
-    for name in ["recall", "compare", "filter", "tune", "dimensions", "selection", "threads"] {
+    for name in ["recall", "compare", "compare_stock_hnswlib", "filter", "tune", "dimensions", "selection", "threads"] {
         let environment = &read(name)?["environment"];
         let load = &environment["load_average_at_start"];
         rows.push(vec![

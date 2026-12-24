@@ -189,7 +189,7 @@ const STEPS = [
   {
     title: "Measured against hnswlib and FAISS",
     focus: "bench",
-    text: () => "These results are recorded, on 60,000 to 100,000 vectors. Recall is close to that of both libraries. Both are faster, and the documents explain why.",
+    text: () => "These results are recorded, on 60,000 to 100,000 vectors. At equal settings, recall is about the same as with both libraries. Select a data set to compare the speed.",
     run: () => {},
   },
 ];

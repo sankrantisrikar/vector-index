@@ -48,12 +48,15 @@ One thread on an Apple M4, effort 80, 1,000 queries that are not in the index. h
 <!-- table summary -->
 | Data | Recall@10 | Queries/s | p95 | p99 | Exact scan, queries/s | hnswlib: recall, queries/s | FAISS: recall, queries/s |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| clustered, 100,000 × 64 | 100.0% | 30,359 | 42 µs | 47 µs | 1,743 | 100.0%, 23,003 | 100.0%, 21,820 |
-| uniform, 100,000 × 64 | 62.1% | 13,337 | 89 µs | 103 µs | 1,618 | 61.7%, 8,351 | 62.5%, 13,879 |
-| fashion-mnist, 60,000 × 784 | 99.8% | 5,028 | 271 µs | 316 µs | 274 | 99.6%, 2,865 | 99.6%, 6,786 |
+| clustered, 100,000 × 64 | 100.0% | 39,030 | 32 µs | 37 µs | 1,833 | 100.0%, 35,923 | 100.0%, 24,341 |
+| uniform, 100,000 × 64 | 62.1% | 13,829 | 103 µs | 143 µs | 1,739 | 61.7%, 14,148 | 62.5%, 16,204 |
+| fashion-mnist, 60,000 × 784 | 99.8% | 5,424 | 250 µs | 285 µs | 320 | 99.8%, 4,882 | 99.8%, 6,829 |
 <!-- end -->
 
-RESULTS_TEXT
+- On the two sets with structure, it finds over 99% of the right answers and is 17 to 21 times as fast as our own exact scan.
+- **On uniform noise it finds only 62%.** This is expected, and both libraries do the same.
+- Recall is equal to hnswlib's within half a point, which is good evidence that the algorithm is right. The speed is in the same range as both libraries **on this ARM processor**. hnswlib has its prefetching and hand-written SIMD only for x86, so expect to lose there. It was built with an extra flag to make it faster; as published it is slower.
+- An exact scan is not always the slow choice. FAISS answers all 1,000 image queries in one batch with a matrix multiplication, at about twice the speed of this index at effort 80 and without a miss.
 
 **With a filter**, the average time at the lowest effort that finds 95% of the right answers:
 
@@ -74,13 +77,18 @@ RESULTS_TEXT
 | fashion-mnist, label | 50.0% | 8,026 µs (scan) | 3,252 µs (ef 16) | 1,152 µs (ef 16) | only 73.2% | 1,186 µs (ef 16) |
 <!-- end -->
 
-FILTER_TEXT
+"only" means that no effort up to 256 reached 95%. "random" attributes are spread evenly, "cluster" and "label" attributes belong to similar vectors.
+
+- **A scan** wins when few vectors match, up to 5% to 8% here, and also at 10% on the images.
+- **Walking through all** wins when many match. It never got stuck in these runs.
+- **Walking only on matches** wins around 10% on the clustered data, and it fails when matches are too few or far away.
+- **Filtering afterwards** never clearly wins at equal recall. It comes close when 90% match, and it is the simplest to add to an existing index.
 
 All tables, the method and the reasons are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ## What was tested
 
-TEST_COUNT automated tests, including these attempts to break it:
+47 automated tests, including these attempts to break it:
 
 | Attempt | Result |
 |---|---|
@@ -99,7 +107,7 @@ TEST_COUNT automated tests, including these attempts to break it:
 
 | Choice | Gains | Costs |
 |---|---|---|
-| No unsafe code | No memory errors, easy to read | No prefetching, slower than hnswlib and FAISS |
+| No unsafe code | No memory errors, easy to read | No prefetching and no hand-written SIMD. FAISS is faster on the images |
 | Links in one flat array | One memory block per visited node | Unused space when a node has few links |
 | Search shares the index, insert owns it | The compiler rules out data races | No search during an insert |
 | Exact copies share one node | Copies cannot fill the link lists | A lookup per result when copies exist |
@@ -109,10 +117,10 @@ TEST_COUNT automated tests, including these attempts to break it:
 
 - No deletes and no updates. To remove a vector, build a new index.
 - The build uses one thread, and everything must fit in memory.
-- The automatic choice assumes that matching vectors are spread evenly. On Fashion-MNIST with a label as the filter and an effort of 16, it picks the graph although a scan is about three times as fast.
+- The automatic choice assumes that matching vectors are spread evenly. On Fashion-MNIST with a label as the filter and an effort of 16, it picks the graph although a scan is about twice as fast.
 - Uniform noise in many dimensions defeats the index. This is a property of the data, and more effort only helps slowly.
 - The largest test had 100,000 vectors. Nothing is known about a million.
-- Not verified: other processors, Windows, and searches while the machine is short of memory.
+- Not verified: speed on x86, Windows, and searches while the machine is short of memory.
 
 ## Commands
 

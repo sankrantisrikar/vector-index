@@ -36,8 +36,11 @@ Scan when few vectors match, because a scan reads memory in order. Otherwise wal
 **Where does the rule for the automatic choice come from?**
 From a cost model with two measured numbers. A walk needs about 7·ef·n/m comparisons for m matches of n, and each takes about 4 times as long as in a scan. The numbers are from one data set, and the filter results from others. The model assumes that matches are spread evenly. It is wrong when all of them are far from the query.
 
-**Why are hnswlib and FAISS faster?**
-See `docs/benchmarks.md`. In short: prefetching, which needs unsafe code in Rust, hand-written distance functions, and years of tuning.
+**How does it compare with hnswlib and FAISS?**
+The recall is the same at equal settings, which shows that the algorithm is right. On an Apple M4 the speed is about equal to hnswlib. That needs an explanation: hnswlib has its SIMD code and its prefetching only for x86, so on ARM it loses its main advantages. FAISS is faster on long vectors. On x86, expect to be slower than both. Two reasons are known: no prefetching, which needs unsafe code in Rust, and no fused multiply-add, which would give other results in the browser.
+
+**When would you not use an index like this?**
+For few vectors, for selective filters, and for large batches. In the benchmark, one matrix multiplication answers 1,000 exact queries on images faster than the graph does.
 
 **Why does it fail on uniform noise?**
 With many independent dimensions, the nearest and the average neighbour are almost equally far away. No link leads clearly closer, so the walk has no direction. Real data has structure and fewer effective dimensions than components.
@@ -53,3 +56,8 @@ There are no deletes. Then insert speed, because the build uses one thread. Then
 1. Draw two clusters. Insert a node between them with M = 2, once with the closest links and once with the heuristic. Which searches fail afterwards?
 2. A filter matches 1% of the vectors, all in one cluster far from the query. What does each of the five strategies do, and what does it cost?
 3. The file has a valid checksum, but one link points to a node that is not on that layer. What would happen without the structure check, and why does the checksum not help?
+
+## Resume bullets
+
+- Built an approximate vector search engine (HNSW) from scratch in Rust, with no unsafe code and no dependencies in the index. On 60,000 real images it finds 99.8% of the ten nearest neighbours at 5,400 queries per second on one thread, 17 times as fast as an exact scan, with the same recall as hnswlib at equal settings.
+- Defined and measured five strategies for filtered search, and derived a cost rule that chooses between a scan and the graph. Tested the engine with over 40,000 corrupted index files, 16 deliberate bugs, and a check that browser and native builds give identical graphs.

@@ -63,7 +63,8 @@ export async function showBenchmarks() {
       return button;
     });
     $("sets").replaceChildren(...buttons);
-    buttons[0].click();
+    // Noise first: its curve shows the whole trade between speed and recall.
+    buttons[recall.sets.findIndex(({ name }) => name === "uniform")].click();
   } catch (error) {
     $("bench-source").textContent = `The recorded results could not be loaded (${error.message}). The search above still works.`;
   }

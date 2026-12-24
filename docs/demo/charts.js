@@ -35,7 +35,7 @@ export function chart(title, note, x, y, series) {
   const under = document.createElement("p");
   under.className = "note";
   under.textContent = note;
-  const width = 480, height = 300, left = 52, right = 14, top = 26, bottom = 42;
+  const width = 480, height = 300, left = 74, right = 26, top = 30, bottom = 42;
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("class", "chart");

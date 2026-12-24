@@ -121,14 +121,13 @@ tr.current { background: var(--sunk); }
 .scroll { overflow-x: auto; }
 
 .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--s3); align-items: end; margin: var(--s3) 0; }
-.big { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.big { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
 progress { width: 100%; accent-color: var(--accent); }
 .tabs { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--s4); }
 .charts h3 { font-size: 1rem; }
 .chart { width: 100%; display: block; }
 .chart text { font: 13px var(--font); fill: var(--soft); }
-.chart .label { fill: var(--ink); font-weight: 600; }
 .chart .grid { stroke: var(--line); }
 .recorded { display: inline-block; padding: .1rem .5rem; border-radius: 4px; background: var(--replay); color: var(--replay-ink); font-size: .85rem; font-weight: 600; }
 
@@ -139,6 +138,7 @@ progress { width: 100%; accent-color: var(--accent); }
 @media (max-width: 860px) {
   #walk { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
   #map { height: 27rem; }
+  .chart text { font-size: 17px; }
   .guide { display: block; }
   .guide > div:first-child { min-height: 0; }
   .buttons { margin-top: var(--s3); }

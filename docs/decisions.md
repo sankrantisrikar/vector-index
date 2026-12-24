@@ -39,3 +39,12 @@ A filter is an inclusive range of the attribute. The right answer is: **of the v
 ## Baselines
 
 Our own exact scan (same distance code, contiguous memory), and hnswlib and FAISS with equal M, construction effort and search effort, one thread each. Expected: both are faster at equal effort, and recall is about equal.
+
+## Changed after the first version
+
+- **`Auto` uses `Through`, not `TwoHop`.** The tuning data showed that `TwoHop` compares few vectors but is not faster in most cases, because it reads the attributes of many nodes. It also gets stuck with few matches. `Through` is slower at worst, but reliable.
+- **The limit for a scan is a cost rule**, m² < 28·ef·n, instead of a fixed multiple of `ef`. It comes from `results/tune.json`. It was not adjusted after the filter results showed where it is wrong (matches that are far from the query). A second look at the same results would turn them into tuning data.
+- **`Auto` scans if the walk finds fewer than k.** More than k vectors match at that point, so a short answer always means that no path leads to them.
+- **hnswlib is built with `-ffast-math`.** As published it has no SIMD on ARM, and beating that would say little.
+- **The libraries are judged by our exact distances.** The first version used FAISS's own exact search, which rounds large values and marked some right answers as wrong.
+- **Fused multiply-add stays unused.** It is probably faster on ARM, but the browser has no such instruction in its standard set. Equal bits everywhere make the test "browser equals native" possible.
