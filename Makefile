@@ -34,8 +34,10 @@ bench: build data
 	$(VINDEX) bench filter
 	$(VINDEX) bench tune dimensions selection threads
 
-compare: .venv-compare/ready
+# hnswlib is measured twice: built so that its distance loop is vectorized, and as published.
+compare: .venv-compare/ready .venv-stock/ready
 	.venv-compare/bin/python scripts/compare.py
+	.venv-stock/bin/python scripts/compare.py --stock
 
 # Copy the numbers in results/ into the documents and the page.
 report: build
@@ -62,10 +64,11 @@ record: .venv/ready
 	$(VENV) -m playwright install chromium
 	touch $@
 
-.venv-compare/ready: requirements-compare.txt
-	$(PYTHON) -m venv .venv-compare
-	.venv-compare/bin/python -m pip install -q -r requirements-compare.txt
+.venv-compare/ready: export CXXFLAGS = -ffast-math
+.venv-compare/ready .venv-stock/ready: requirements-compare.txt
+	$(PYTHON) -m venv $(@D)
+	$(@D)/bin/python -m pip install -q --no-cache-dir --no-binary hnswlib -r requirements-compare.txt
 	touch $@
 
 clean:
-	rm -rf target .venv .venv-compare
+	rm -rf target .venv .venv-compare .venv-stock

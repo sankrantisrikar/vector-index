@@ -1,0 +1,43 @@
+{
+  "set": "clustered",
+  "ef": 80,
+  "rows": [
+    {
+      "threads": 1,
+      "qps": 30344.0,
+      "qps_low": 30031.0,
+      "qps_high": 30583.0
+    },
+    {
+      "threads": 2,
+      "qps": 54107.0,
+      "qps_low": 52705.0,
+      "qps_high": 63386.0
+    },
+    {
+      "threads": 4,
+      "qps": 102085.0,
+      "qps_low": 90480.0,
+      "qps_high": 102990.0
+    },
+    {
+      "threads": 8,
+      "qps": 147545.0,
+      "qps_low": 147254.0,
+      "qps_high": 154458.0
+    }
+  ],
+  "environment": {
+    "date": "2026-12-24T00:01:31Z",
+    "commit": "1c11fd8",
+    "uncommitted_code": false,
+    "cpu": "Apple M4",
+    "system": "Darwin 27.0.0 arm64",
+    "rust": "unknown",
+    "load_average_at_start": "5.41 5.45 4.94",
+    "queries_per_point": 1000,
+    "repeats": 3,
+    "k": 10
+  },
+  "seconds": 19
+}

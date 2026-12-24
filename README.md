@@ -1,3 +1,122 @@
 # vector-index
 
-An approximate vector search engine written from scratch in Rust. Work in progress on the `build` branch.
+A search engine for "find the most similar items". It compares a query with a small part of the data instead of all of it, and it reports how often that misses a right answer. The index (HNSW) is written from scratch in Rust, without unsafe code and without dependencies.
+
+[![ci](https://github.com/sankrantisrikar/vector-index/actions/workflows/ci.yml/badge.svg)](https://github.com/sankrantisrikar/vector-index/actions/workflows/ci.yml)
+
+![A search goes down through three layers, misses the right answers, and finds them with more effort](docs/media/demo.gif)
+
+This is a recording of the demo running locally ([video](docs/media/demo.mp4)). You can also [use it in your browser](https://sankrantisrikar.github.io/vector-index/demo/). That page is live: the Rust index runs in it as WebAssembly. Only the benchmark charts are recorded.
+
+```bash
+git clone https://github.com/sankrantisrikar/vector-index.git
+cd vector-index
+make demo
+```
+
+Needs Rust 1.88 or newer. No account, no key, no other service. Tested on macOS (Apple M4).
+
+## The problem
+
+Search, recommendations and retrieval for language models turn items into lists of numbers (vectors) and look for the closest ones. Comparing a query with every vector is always right, but the time grows with the data. An approximate index is much faster and sometimes wrong. The useful questions are how often it is wrong, what that costs, and when it stops working.
+
+## How it works
+
+```mermaid
+flowchart TD
+    query["Query: vector, k, effort, filter"] --> few{"Do few vectors match the filter?"}
+    few -->|yes| scan["Exact scan of the matches"]
+    few -->|no| top["Top layer: few nodes, long links"]
+    top -->|"closest node"| middle["Middle layers"]
+    middle -->|"closest node"| ground["Ground layer: all vectors.<br>Keep the ef best, stop when nothing closer waits"]
+    ground --> answer["The k closest that match"]
+    scan --> answer
+```
+
+- Every vector is a node with links to some neighbours. About one in 16 is also on the next layer, so the upper layers have long links that cover distance quickly.
+- **The number that controls everything is the effort (`ef`):** how many of the best nodes the search keeps while it walks. More effort, more comparisons, fewer misses.
+- A new node does not simply link to its closest neighbours. It skips a neighbour that an existing link already leads to, so some links leave the cluster.
+- A filter has an exact meaning: the k closest vectors **among those that match**. [Five strategies](docs/decisions.md#filtered-search-the-exact-meaning) are implemented and compared.
+- An index can be saved and loaded. The file has a version and a checksum, and damaged files are refused.
+
+The algorithm is from Malkov and Yashunin, [arXiv 1603.09320](https://arxiv.org/abs/1603.09320).
+
+## Results
+
+One thread on an Apple M4, effort 80, 1,000 queries that are not in the index. hnswlib and FAISS ran with equal parameters. The machine was shared with other work, so the times have some noise.
+
+<!-- table summary -->
+<!-- end -->
+
+RESULTS_TEXT
+
+**With a filter**, the average time at the lowest effort that finds 95% of the right answers:
+
+<!-- table filter -->
+<!-- end -->
+
+FILTER_TEXT
+
+All tables, the method and the reasons are in [docs/benchmarks.md](docs/benchmarks.md).
+
+## What was tested
+
+TEST_COUNT automated tests, including these attempts to break it:
+
+| Attempt | Result |
+|---|---|
+| Change every byte of a saved index, three ways each | Refused every time |
+| Cut the file at every possible length | Refused every time |
+| Change random bytes and repair the checksum, 20,000 times | Refused, or loaded and searched without a panic |
+| Insert or search NaN, infinity and huge values | Error, and the index is unchanged |
+| Insert 1,000 copies of one vector | All found, and no other vector becomes unreachable |
+| Build with ten different seeds | Recall stays above a fixed limit for each |
+| Search from eight threads at once | Same answers as from one |
+| Save halfway, load and continue | Byte-for-byte the same as without the break |
+| Run in the browser and natively | Same graphs and same answers |
+| Put 16 deliberate bugs into the code | The tests catch all 16 ([list](results/mutation.json)) |
+
+## Design trade-offs
+
+| Choice | Gains | Costs |
+|---|---|---|
+| No unsafe code | No memory errors, easy to read | No prefetching, slower than hnswlib and FAISS |
+| Links in one flat array | One memory block per visited node | Unused space when a node has few links |
+| Search shares the index, insert owns it | The compiler rules out data races | No search during an insert |
+| Exact copies share one node | Copies cannot fill the link lists | A lookup per result when copies exist |
+| A cost rule picks scan or graph | Selective filters are exact and fast | Wrong when the matches are far from the query |
+
+## Limitations
+
+- No deletes and no updates. To remove a vector, build a new index.
+- The build uses one thread, and everything must fit in memory.
+- The automatic choice assumes that matching vectors are spread evenly. On Fashion-MNIST with a label as the filter and an effort of 16, it picks the graph although a scan is about three times as fast.
+- Uniform noise in many dimensions defeats the index. This is a property of the data, and more effort only helps slowly.
+- The largest test had 100,000 vectors. Nothing is known about a million.
+- Not verified: other processors, Windows, and searches while the machine is short of memory.
+
+## Commands
+
+| Command | What it runs |
+|---|---|
+| `make demo` | The page on a free local port |
+| `make test` | Rust tests and browser tests (needs Python 3) |
+| `make mutation` | The deliberate bugs |
+| `make bench` | All measurements, about 15 minutes. Downloads Fashion-MNIST (30 MB) |
+| `make report` | Copies the numbers from `results/` into the documents |
+| `make lint` | Formatting, Clippy, Ruff, and a check that the documents match the results |
+| `make wasm` | Builds the index for the page |
+| `make record` | Records the demo again |
+
+| Folder | Content |
+|---|---|
+| `src/` | The index. Start with `insert.rs`, `select.rs` and `search.rs` |
+| `wasm/`, `docs/demo/` | The browser version and the page |
+| `cli/` | Benchmarks, report and local web server |
+| `docs/` | [Decisions](docs/decisions.md), [benchmarks](docs/benchmarks.md), [interview notes](docs/interview.md) |
+
+## Credits and license
+
+Built by Srikar Sankranti with substantial help from Claude, Anthropic's AI model, which wrote much of the code, tests and documentation under my direction.
+
+[Fashion-MNIST](https://github.com/zalandoresearch/fashion-mnist) is from Zalando Research under the MIT licence. It is downloaded for the benchmark and not part of this repository. The code is under the [MIT License](LICENSE).

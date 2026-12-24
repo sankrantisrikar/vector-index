@@ -3,6 +3,11 @@
 Same data, same M, construction effort, search effort and k, one thread. Two times are taken,
 because each call from Python costs a few microseconds: a batch of all queries for the
 throughput, which hides that cost, and single calls for the percentiles, which include it.
+
+hnswlib 0.8.0 has SIMD code for x86 only. Its plain loop is vectorized on ARM only with
+-ffast-math, which its build does not set. `make compare` therefore builds it with that flag, so
+that the comparison is with the faster version. With --stock, this script measures the normal
+build and writes a second file.
 """
 from __future__ import annotations
 
@@ -11,6 +16,7 @@ import os
 import platform
 import statistics
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -86,6 +92,8 @@ def build_faiss(base: np.ndarray):
 
 
 def main() -> None:
+    stock = "--stock" in sys.argv
+    builders = {"hnswlib": build_hnswlib} if stock else {"hnswlib": build_hnswlib, "faiss": build_faiss}
     faiss.omp_set_num_threads(1)
     ours = json.loads((RESULTS / "recall.json").read_text())
     load_average = os.getloadavg()
@@ -94,7 +102,7 @@ def main() -> None:
         base, queries = load(entry["name"], entry["dim"])
         last = last_right_distances(base, queries)
         libraries = {}
-        for name, build in (("hnswlib", build_hnswlib), ("faiss", build_faiss)):
+        for name, build in builders.items():
             begin = time.perf_counter()
             _index, set_ef, search, save = build(base)
             seconds = time.perf_counter() - begin
@@ -102,7 +110,7 @@ def main() -> None:
             for ef in [point["ef"] for point in entry["points"]]:
                 set_ef(ef)
                 points.append({"ef": ef, **measure(search, queries, lambda ids: recall(base, queries, ids, last))})
-                print(entry["name"], name, points[-1])
+                print(entry["name"], name, ef, points[-1]["recall"], points[-1]["qps"], flush=True)
             libraries[name] = {"build_seconds": round(seconds, 2), "file_mb": file_mb(save), "points": points}
         flat = faiss.IndexFlatL2(entry["dim"])
         flat.add(base)
@@ -114,12 +122,14 @@ def main() -> None:
         "environment": {
             "date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "commit": commit.strip(),
             "system": platform.platform(), "python": platform.python_version(), "hnswlib": "0.8.0",
+            "hnswlib_build": "as published" if stock else "with -ffast-math",
             "faiss": faiss.__version__, "faiss_instructions": faiss.get_compile_options().strip(),
             "numpy": np.__version__, "load_average_at_start": [round(x, 2) for x in load_average],
         },
     }
-    (RESULTS / "compare.json").write_text(json.dumps(result, indent=2) + "\n")
-    print("wrote results/compare.json")
+    path = RESULTS / ("compare_stock_hnswlib.json" if stock else "compare.json")
+    path.write_text(json.dumps(result, indent=2) + "\n")
+    print(f"wrote {path}")
 
 
 if __name__ == "__main__":
