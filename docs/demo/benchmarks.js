@@ -23,9 +23,8 @@ function speedChart(set, compare) {
     line("exact scan", [{ ...set.exact, ef: "none" }]),
   ];
   const lowest = Math.min(...set.points.map((p) => p.recall));
-  const from = Math.floor(lowest * 10) / 10;
-  const ticks = [];
-  for (let tick = from; tick < 1.001; tick += (1 - from) / 5) ticks.push(tick);
+  const from = lowest < 0.9 ? 0 : 0.9;
+  const ticks = [0, 1, 2, 3, 4, 5].map((i) => from + (i * (1 - from)) / 5);
   return chart(
     "Speed against recall",
     `${number(set.vectors)} vectors, ${set.dim} dimensions, one thread. Up and to the right is better.`,
