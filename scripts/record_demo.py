@@ -24,10 +24,11 @@ CODE = ["src", "cli", "wasm", "docs/demo", "results", "Cargo.lock"]
 
 def encode(video: Path) -> None:
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-    quiet = [ffmpeg, "-y", "-loglevel", "error", "-i", str(video)]
-    subprocess.run([*quiet, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24",
+    quiet = [ffmpeg, "-y", "-loglevel", "error", "-i"]
+    subprocess.run([*quiet, str(video), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24",
                     "-movflags", "+faststart", str(MEDIA / "demo.mp4")], check=True)
-    subprocess.run([*quiet, "-vf",
+    # From the MP4, which has less noise between frames than the raw video, so the GIF is smaller.
+    subprocess.run([*quiet, str(MEDIA / "demo.mp4"), "-vf",
                     "fps=3,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];"
                     "[b][p]paletteuse=dither=none:diff_mode=rectangle", str(MEDIA / "demo.gif")], check=True)
 

@@ -14,7 +14,7 @@ cd vector-index
 make demo
 ```
 
-Needs Rust 1.88 or newer. No account, no key, no other service. Tested on macOS (Apple M4).
+Needs Rust 1.88 or newer. No account, no key, no other service. Tested on macOS (Apple M4). All tests also passed in a Linux container (arm64, 2 CPUs).
 
 ## The problem
 
